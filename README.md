@@ -10,6 +10,8 @@
   The full voice I/O stack, running locally on your machine.
 </p>
 
+> **Fork note (Voicebox OpenRouter):** This fork of [jamiepine/voicebox](https://github.com/jamiepine/voicebox) adds OpenRouter cloud voice cloning, private server-side API key settings, and automatic weekly top 15 OpenRouter speech model rankings (including HeyGen and Fish Audio). See [OPENROUTER.md](OPENROUTER.md) for setup, privacy details, and checks.
+
 <p align="center">
   <a href="https://github.com/jamiepine/voicebox/releases">
     <img src="https://img.shields.io/github/downloads/jamiepine/voicebox/total?style=flat&color=blue" alt="Downloads" />
