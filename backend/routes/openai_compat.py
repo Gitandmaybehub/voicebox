@@ -346,8 +346,7 @@ async def _create_speech(request: Request, db: Session) -> Response:
 
     if engine == "openrouter":
         # Cloud engine: the "size" is the saved OpenRouter model ID, never "default".
-        from ..services.openrouter import OpenRouterError
-        from ..services.openrouter import resolve_model as resolve_openrouter_model
+        from ..services.openrouter import OpenRouterError, resolve_model as resolve_openrouter_model
 
         try:
             model_size = resolve_openrouter_model()
