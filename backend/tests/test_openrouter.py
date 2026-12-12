@@ -529,3 +529,40 @@ async def test_retired_or_non_tts_model_refused_before_paid_request(monkeypatch,
     with pytest.raises(api.OpenRouterError, match='cannot clone'):
         await backend.generate('hi', {'input_references': [{'type': 'input_audio'}]})
     request.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('requested', ['tts-1', 'openrouter'])
+async def test_openai_compat_speech_loads_saved_openrouter_model(monkeypatch, requested):
+    """/v1/audio/speech must load the saved cloud model, not the local 'default' size."""
+    from backend import backends
+    from backend.mcp_server import resolve as resolve_mod
+    from backend.routes import openai_compat
+    from backend.services import generation as generation_svc
+    from backend.services import profiles as profiles_svc
+    from backend.utils import chunked_tts
+    from backend.database import get_db
+
+    class Profile:
+        id, name, language, voice_type = 'p', 'Christian', 'en', 'cloned'
+        default_engine, preset_engine, preset_voice_id, effects_chain = 'openrouter', None, None, None
+
+    api.update_settings({'model': 'fish-audio/s2.1-pro-free:free'})
+    monkeypatch.setattr(resolve_mod, 'resolve_profile', lambda *args: Profile())
+    monkeypatch.setattr(profiles_svc, 'create_voice_prompt_for_profile', AsyncMock(return_value={}))
+    monkeypatch.setattr(generation_svc, 'release_generation_memory', lambda model: None)
+    used = {}
+
+    async def fake_generate(backend, text, prompt, **kwargs):
+        used['model'] = backend._model.get()
+        return np.zeros(2400, dtype=np.float32), 24000
+
+    monkeypatch.setattr(chunked_tts, 'generate_chunked', fake_generate)
+    app = FastAPI()
+    app.include_router(openai_compat.router)
+    app.dependency_overrides[get_db] = lambda: None
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://voicebox.test') as http:
+        response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Christian', 'input': 'Hi'})
+    assert response.status_code == 200, response.text
+    assert used['model'] == 'fish-audio/s2.1-pro-free:free'
+    backends.reset_backends()
