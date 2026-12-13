@@ -1013,7 +1013,7 @@ async def export_story_audio(
 
         audio_path = config.resolve_storage_path(resolved_audio_path)
         if audio_path is None or not audio_path.exists():
-            continue
+            raise RuntimeError(f"Missing audio for story clip {item.id}")
 
         try:
             audio, sr = load_audio(str(audio_path), sample_rate=sample_rate)
@@ -1055,9 +1055,8 @@ async def export_story_audio(
                     "text": generation.text,
                 }
             )
-        except Exception:
-            # Skip files that can't be loaded
-            continue
+        except Exception as exc:
+            raise RuntimeError(f"Could not read audio for story clip {item.id}") from exc
 
     if not audio_data:
         return None
