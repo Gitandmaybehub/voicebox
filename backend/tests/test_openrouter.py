@@ -212,6 +212,7 @@ def pipeline(monkeypatch, tmp_path):
 @pytest.mark.asyncio
 async def test_only_cloud_sample_transcripts_can_be_cleared(pipeline):
     from fastapi import HTTPException
+
     from backend.database import VoiceProfile
     from backend.models import ProfileSampleUpdate
     from backend.routes.profiles import update_profile_sample
@@ -242,6 +243,7 @@ async def test_cloud_profile_archive_with_empty_transcript(pipeline):
 @pytest.mark.asyncio
 async def test_missing_profile_export(pipeline):
     from fastapi import HTTPException
+
     from backend.routes.profiles import export_profile
 
     with pytest.raises(HTTPException) as error:
@@ -584,12 +586,11 @@ async def test_retired_or_non_tts_model_refused_before_paid_request(monkeypatch,
 async def test_openai_compat_speech_loads_saved_openrouter_model(monkeypatch, requested):
     """/v1/audio/speech must load the saved cloud model, not the local 'default' size."""
     from backend import backends
+    from backend.database import get_db
     from backend.mcp_server import resolve as resolve_mod
     from backend.routes import openai_compat
-    from backend.services import generation as generation_svc
-    from backend.services import profiles as profiles_svc
+    from backend.services import generation as generation_svc, profiles as profiles_svc
     from backend.utils import chunked_tts
-    from backend.database import get_db
 
     class Profile:
         id, name, language, voice_type = 'p', 'Christian', 'en', 'cloned'
