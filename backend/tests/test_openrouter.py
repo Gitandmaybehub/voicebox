@@ -40,6 +40,13 @@ def transport(monkeypatch, handler):
     monkeypatch.setattr(api.httpx, "AsyncClient", MockClient)
 
 
+def test_generation_accepts_long_saved_model():
+    from backend.models import GenerationRequest
+
+    model = api.validate_model("test/" + "a" * 195)
+    assert GenerationRequest(profile_id="p", text="Hello", openrouter_model=model).openrouter_model == model
+
+
 def test_settings_redacted_private_partial_and_clear(client):
     secret = "sk-or-fake-test-only"
     assert client.get('/settings/openrouter').json() == {"configured": False, "model": api.DEFAULT_MODEL}
