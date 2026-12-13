@@ -210,6 +210,16 @@ def pipeline(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_missing_profile_export(pipeline):
+    from fastapi import HTTPException
+    from backend.routes.profiles import export_profile
+
+    with pytest.raises(HTTPException) as error:
+        await export_profile("missing", pipeline[0])
+    assert error.value.status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_profile_detail_reports_sample_count_for_generation(pipeline):
     from backend.services import profiles
 

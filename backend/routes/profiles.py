@@ -301,6 +301,8 @@ async def export_profile(
             media_type="application/zip",
             headers={"Content-Disposition": safe_content_disposition("attachment", filename)},
         )
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
