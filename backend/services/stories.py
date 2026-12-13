@@ -1040,7 +1040,7 @@ async def export_story_audio(
                 trimmed_audio = audio[trim_start_sample:]
 
             # Apply per-clip volume to the export mix.
-            volume = float(getattr(item, "volume", 1.0) or 1.0)
+            volume = float(item.volume) if item.volume is not None else 1.0
             if volume != 1.0:
                 trimmed_audio = trimmed_audio * volume
 
