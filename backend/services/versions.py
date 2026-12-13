@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from pathlib import Path
 from typing import List, Optional
 
 from sqlalchemy.orm import Session
