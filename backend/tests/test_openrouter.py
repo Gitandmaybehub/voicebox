@@ -567,5 +567,14 @@ async def test_openai_compat_speech_loads_saved_openrouter_model(monkeypatch, re
             response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Christian', 'input': 'Hi'})
         assert response.status_code == 200, response.text
         assert used['model'] == 'fish-audio/s2.1-pro-free:free'
+
+        failure = api.OpenRouterError('Rate limited', status_code=429)
+        monkeypatch.setattr(chunked_tts, 'generate_chunked', AsyncMock(side_effect=failure))
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://voicebox.test') as http:
+            response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Christian', 'input': 'Hi'})
+        assert response.status_code == 429
+        assert response.json()['error'] == {
+            'message': 'Rate limited', 'type': 'invalid_request_error', 'param': None, 'code': None,
+        }
     finally:
         backends.reset_backends()
