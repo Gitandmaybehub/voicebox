@@ -9,7 +9,6 @@ import json
 import zipfile
 import io
 from pathlib import Path
-from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..models import VoiceProfileResponse
@@ -197,7 +196,7 @@ async def import_profile_from_zip(file_bytes: bytes, db: Session) -> VoiceProfil
                         await upload_avatar(profile.id, tmp_path, db)
                     finally:
                         Path(tmp_path).unlink(missing_ok=True)
-                except Exception as e:
+                except Exception:
                     # Avatar import is optional - continue even if it fails
                     pass
 
