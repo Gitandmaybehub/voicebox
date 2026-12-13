@@ -2,8 +2,7 @@
 Progress tracking for model downloads using Server-Sent Events.
 """
 
-from typing import Optional, Callable, Dict, List
-from fastapi.responses import StreamingResponse
+from typing import Optional, Dict, List
 import asyncio
 import json
 import threading
@@ -44,7 +43,7 @@ class ProgressManager:
             try:
                 # Check if we're in the main event loop thread
                 try:
-                    running_loop = asyncio.get_running_loop()
+                    asyncio.get_running_loop()
                     # We're in an async context, can use put_nowait directly
                     queue.put_nowait(progress_data.copy())
                 except RuntimeError:
