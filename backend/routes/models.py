@@ -211,6 +211,8 @@ async def migrate_models(request: models.ModelMigrateRequest):
     except OSError:
         pass
 
+    progress_manager.update_progress("migration", 0, len(model_dirs), status="downloading")
+
     async def migrate_background():
         moved = 0
         errors = []
@@ -253,10 +255,12 @@ async def migrate_models(request: models.ModelMigrateRequest):
                     except Exception as e:
                         errors.append(f"{item.name}: {str(e)}")
 
+            if errors:
+                progress_manager.mark_error("migration", "; ".join(errors))
+                return
             progress_manager.update_progress("migration", 1, 1, status="complete")
             progress_manager.mark_complete("migration")
         except Exception as e:
-            progress_manager.update_progress("migration", 0, 0, status="error")
             progress_manager.mark_error("migration", str(e))
 
     create_background_task(migrate_background())
@@ -270,7 +274,7 @@ async def get_migration_progress():
     progress_manager = get_progress_manager()
 
     async def event_generator():
-        async for event in progress_manager.subscribe("migration"):
+        async for event in progress_manager.subscribe("migration", replay_terminal=True):
             yield event
 
     return StreamingResponse(
