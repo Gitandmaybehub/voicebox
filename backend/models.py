@@ -61,7 +61,7 @@ class ProfileSampleCreate(BaseModel):
 class ProfileSampleUpdate(BaseModel):
     """Request model for updating a profile sample."""
 
-    reference_text: str = Field(..., min_length=1, max_length=1000)
+    reference_text: str = Field(..., max_length=1000)
 
 
 class ProfileSampleResponse(BaseModel):
@@ -79,7 +79,7 @@ class ProfileSampleResponse(BaseModel):
 class GenerationRequest(BaseModel):
     """Request model for voice generation."""
 
-    openrouter_model: Optional[str] = Field(None, max_length=100)
+    openrouter_model: Optional[str] = Field(None, max_length=200)
 
     profile_id: str
     text: str = Field(..., min_length=1, max_length=50000)

@@ -31,12 +31,20 @@ def client():
 
 
 def transport(monkeypatch, handler):
-    original = httpx.AsyncClient
-    def client(**kwargs):
-        assert kwargs["follow_redirects"] is False
-        assert kwargs["trust_env"] is False
-        return original(**kwargs, transport=httpx.MockTransport(handler))
-    monkeypatch.setattr(api.httpx, "AsyncClient", client)
+    class MockClient(httpx.AsyncClient):
+        def __init__(self, **kwargs):
+            assert kwargs["follow_redirects"] is False
+            assert kwargs["trust_env"] is False
+            super().__init__(**kwargs, transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(api.httpx, "AsyncClient", MockClient)
+
+
+def test_generation_accepts_long_saved_model():
+    from backend.models import GenerationRequest
+
+    model = api.validate_model("test/" + "a" * 195)
+    assert GenerationRequest(profile_id="p", text="Hello", openrouter_model=model).openrouter_model == model
 
 
 def test_settings_redacted_private_partial_and_clear(client):
@@ -199,6 +207,48 @@ def pipeline(monkeypatch, tmp_path):
         coroutine.close()
     db.close()
     engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_only_cloud_sample_transcripts_can_be_cleared(pipeline):
+    from fastapi import HTTPException
+
+    from backend.database import VoiceProfile
+    from backend.models import ProfileSampleUpdate
+    from backend.routes.profiles import update_profile_sample
+
+    db = pipeline[0]
+    empty = ProfileSampleUpdate(reference_text="")
+    await update_profile_sample("a", ProfileSampleUpdate(reference_text="Hello"), db)
+    assert (await update_profile_sample("a", empty, db)).reference_text == ""
+    db.get(VoiceProfile, "p").default_engine = "qwen"
+    db.commit()
+    with pytest.raises(HTTPException) as error:
+        await update_profile_sample("a", empty, db)
+    assert error.value.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_cloud_profile_archive_with_empty_transcript(pipeline):
+    from backend.database import ProfileSample
+    from backend.services.export_import import export_profile_to_zip, import_profile_from_zip
+
+    db = pipeline[0]
+    sf.write(pipeline[2], np.sin(np.arange(31 * 24000) * .05) * .2, 24000)
+    restored = await import_profile_from_zip(export_profile_to_zip("p", db), db)
+    assert restored.default_engine == "openrouter"
+    assert db.query(ProfileSample).filter_by(profile_id=restored.id).one().reference_text == ""
+
+
+@pytest.mark.asyncio
+async def test_missing_profile_export(pipeline):
+    from fastapi import HTTPException
+
+    from backend.routes.profiles import export_profile
+
+    with pytest.raises(HTTPException) as error:
+        await export_profile("missing", pipeline[0])
+    assert error.value.status_code == 404
 
 
 @pytest.mark.asyncio
@@ -529,3 +579,50 @@ async def test_retired_or_non_tts_model_refused_before_paid_request(monkeypatch,
     with pytest.raises(api.OpenRouterError, match='cannot clone'):
         await backend.generate('hi', {'input_references': [{'type': 'input_audio'}]})
     request.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('requested', ['tts-1', 'openrouter'])
+async def test_openai_compat_speech_loads_saved_openrouter_model(monkeypatch, requested):
+    """/v1/audio/speech must load the saved cloud model, not the local 'default' size."""
+    from backend import backends
+    from backend.database import get_db
+    from backend.mcp_server import resolve as resolve_mod
+    from backend.routes import openai_compat
+    from backend.services import generation as generation_svc, profiles as profiles_svc
+    from backend.utils import chunked_tts
+
+    class Profile:
+        id, name, language, voice_type = 'p', 'Christian', 'en', 'cloned'
+        default_engine, preset_engine, preset_voice_id, effects_chain = 'openrouter', None, None, None
+
+    api.update_settings({'model': 'fish-audio/s2.1-pro-free:free'})
+    monkeypatch.setattr(resolve_mod, 'resolve_profile', lambda *args: Profile())
+    monkeypatch.setattr(profiles_svc, 'create_voice_prompt_for_profile', AsyncMock(return_value={}))
+    monkeypatch.setattr(generation_svc, 'release_generation_memory', lambda model: None)
+    used = {}
+
+    async def fake_generate(backend, text, prompt, **kwargs):
+        used['model'] = backend._model.get()
+        return np.zeros(2400, dtype=np.float32), 24000
+
+    monkeypatch.setattr(chunked_tts, 'generate_chunked', fake_generate)
+    app = FastAPI()
+    app.include_router(openai_compat.router)
+    app.dependency_overrides[get_db] = lambda: None
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://voicebox.test') as http:
+            response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Christian', 'input': 'Hi'})
+        assert response.status_code == 200, response.text
+        assert used['model'] == 'fish-audio/s2.1-pro-free:free'
+
+        failure = api.OpenRouterError('Rate limited', status_code=429)
+        monkeypatch.setattr(chunked_tts, 'generate_chunked', AsyncMock(side_effect=failure))
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://voicebox.test') as http:
+            response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Christian', 'input': 'Hi'})
+        assert response.status_code == 429
+        assert response.json()['error'] == {
+            'message': 'Rate limited', 'type': 'invalid_request_error', 'param': None, 'code': None,
+        }
+    finally:
+        backends.reset_backends()

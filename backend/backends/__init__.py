@@ -626,7 +626,7 @@ def engine_retries_runaway(engine: str) -> bool:
 
 
 def engine_has_model_sizes(engine: str) -> bool:
-    """Whether this engine supports multiple model sizes (only Qwen currently)."""
+    """Whether this engine has more than one configured model size."""
     configs = [c for c in get_tts_model_configs() if c.engine == engine]
     return len(configs) > 1
 

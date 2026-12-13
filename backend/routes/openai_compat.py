@@ -46,6 +46,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..services.openrouter import OpenRouterError
 
 logger = logging.getLogger(__name__)
 
@@ -277,6 +278,8 @@ async def create_speech(request: Request, db: Session = Depends(get_db)):
     """Synthesize ``input`` in a Voicebox voice and return the encoded audio."""
     try:
         return await _create_speech(request, db)
+    except OpenRouterError as exc:
+        return OpenAIError(exc.status_code, str(exc)).response()
     except OpenAIError as e:
         return e.response()
     except HTTPException as e:
@@ -343,6 +346,15 @@ async def _create_speech(request: Request, db: Session) -> Response:
         profiles.validate_profile_engine(profile, engine)
     except ValueError as exc:
         raise OpenAIError(400, str(exc), param="model", code="engine_not_compatible") from exc
+
+    if engine == "openrouter":
+        # Cloud engine: the "size" is the saved OpenRouter model ID, never "default".
+        from ..services.openrouter import resolve_model as resolve_openrouter_model
+
+        try:
+            model_size = resolve_openrouter_model()
+        except OpenRouterError as exc:
+            raise OpenAIError(400, str(exc), param="model") from None
 
     try:
         await ensure_model_cached_or_raise(engine, model_size or "default")

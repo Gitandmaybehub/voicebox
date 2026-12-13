@@ -9,7 +9,6 @@ import json
 import zipfile
 import io
 from pathlib import Path
-from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..models import VoiceProfileResponse
@@ -87,6 +86,7 @@ def export_profile_to_zip(profile_id: str, db: Session) -> bytes:
                 "name": profile.name,
                 "description": profile.description,
                 "language": profile.language,
+                "default_engine": profile.default_engine if profile.voice_type == "cloned" else None,
             },
             "has_avatar": has_avatar,
         }
@@ -173,6 +173,7 @@ async def import_profile_from_zip(file_bytes: bytes, db: Session) -> VoiceProfil
                 name=unique_name,
                 description=profile_data.get("description"),
                 language=profile_data.get("language", "en"),
+                default_engine=profile_data.get("default_engine"),
             )
             
             profile = await create_profile(profile_create, db)
@@ -197,7 +198,7 @@ async def import_profile_from_zip(file_bytes: bytes, db: Session) -> VoiceProfil
                         await upload_avatar(profile.id, tmp_path, db)
                     finally:
                         Path(tmp_path).unlink(missing_ok=True)
-                except Exception as e:
+                except Exception:
                     # Avatar import is optional - continue even if it fails
                     pass
 

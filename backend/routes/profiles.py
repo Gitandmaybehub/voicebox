@@ -219,7 +219,10 @@ async def update_profile_sample(
     db: Session = Depends(get_db),
 ):
     """Update a profile sample's reference text."""
-    sample = await profiles.update_profile_sample(sample_id, data.reference_text, db)
+    try:
+        sample = await profiles.update_profile_sample(sample_id, data.reference_text, db)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not sample:
         raise HTTPException(status_code=404, detail="Sample not found")
     return sample
@@ -301,6 +304,8 @@ async def export_profile(
             media_type="application/zip",
             headers={"Content-Disposition": safe_content_disposition("attachment", filename)},
         )
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
