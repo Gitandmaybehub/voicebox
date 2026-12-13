@@ -186,7 +186,7 @@ export function SampleList({ profileId }: SampleListProps) {
   };
 
   const handleSaveEdit = async (sampleId: string) => {
-    if (!editedText.trim()) {
+    if (!editedText.trim() && profile?.default_engine !== 'openrouter') {
       toast({
         title: t('sampleList.toast.invalidText'),
         description: t('sampleList.toast.invalidTextDescription'),

@@ -210,6 +210,24 @@ def pipeline(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_only_cloud_sample_transcripts_can_be_cleared(pipeline):
+    from fastapi import HTTPException
+    from backend.database import VoiceProfile
+    from backend.models import ProfileSampleUpdate
+    from backend.routes.profiles import update_profile_sample
+
+    db = pipeline[0]
+    empty = ProfileSampleUpdate(reference_text="")
+    await update_profile_sample("a", ProfileSampleUpdate(reference_text="Hello"), db)
+    assert (await update_profile_sample("a", empty, db)).reference_text == ""
+    db.get(VoiceProfile, "p").default_engine = "qwen"
+    db.commit()
+    with pytest.raises(HTTPException) as error:
+        await update_profile_sample("a", empty, db)
+    assert error.value.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_cloud_profile_archive_with_empty_transcript(pipeline):
     from backend.database import ProfileSample
     from backend.services.export_import import export_profile_to_zip, import_profile_from_zip
