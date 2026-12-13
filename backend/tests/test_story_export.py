@@ -167,7 +167,7 @@ class TestFFmpegEncodeIntegration:
         )
         probed = json.loads(probe.stdout)["chapters"]
         assert [c["tags"]["title"] for c in probed] == ["Opening", "Closing"]
-        assert [(c["start"], c["end"]) for c in probed] == [(0, 4000), (4000, 12000)]
+        assert [(float(c["start_time"]), float(c["end_time"])) for c in probed] == [(0, 4), (4, 12)]
 
 
 @pytest.fixture
