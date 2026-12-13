@@ -206,3 +206,17 @@ async def test_muted_clip_keeps_its_time_but_not_its_sound(story_mix):
     assert len(audio) == rate * 2
     assert not audio[:rate].any()
     assert audio[rate:].any()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", [True, False])
+async def test_incomplete_mix_is_not_exported(story_mix, tmp_path, missing):
+    from backend.services.stories import export_story_audio
+
+    clip = tmp_path / "1.wav"
+    if missing:
+        clip.unlink()
+    else:
+        clip.write_bytes(b"broken")
+    with pytest.raises(RuntimeError, match="story clip"):
+        await export_story_audio("s", story_mix)
