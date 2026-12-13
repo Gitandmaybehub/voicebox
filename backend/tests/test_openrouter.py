@@ -31,12 +31,13 @@ def client():
 
 
 def transport(monkeypatch, handler):
-    original = httpx.AsyncClient
-    def client(**kwargs):
-        assert kwargs["follow_redirects"] is False
-        assert kwargs["trust_env"] is False
-        return original(**kwargs, transport=httpx.MockTransport(handler))
-    monkeypatch.setattr(api.httpx, "AsyncClient", client)
+    class MockClient(httpx.AsyncClient):
+        def __init__(self, **kwargs):
+            assert kwargs["follow_redirects"] is False
+            assert kwargs["trust_env"] is False
+            super().__init__(**kwargs, transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(api.httpx, "AsyncClient", MockClient)
 
 
 def test_settings_redacted_private_partial_and_clear(client):
