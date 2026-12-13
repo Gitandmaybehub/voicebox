@@ -210,6 +210,18 @@ def pipeline(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_cloud_profile_archive_with_empty_transcript(pipeline):
+    from backend.database import ProfileSample
+    from backend.services.export_import import export_profile_to_zip, import_profile_from_zip
+
+    db = pipeline[0]
+    sf.write(pipeline[2], np.sin(np.arange(31 * 24000) * .05) * .2, 24000)
+    restored = await import_profile_from_zip(export_profile_to_zip("p", db), db)
+    assert restored.default_engine == "openrouter"
+    assert db.query(ProfileSample).filter_by(profile_id=restored.id).one().reference_text == ""
+
+
+@pytest.mark.asyncio
 async def test_missing_profile_export(pipeline):
     from fastapi import HTTPException
     from backend.routes.profiles import export_profile
