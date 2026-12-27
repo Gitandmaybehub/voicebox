@@ -100,6 +100,7 @@ def update_settings(patch):
         temporary = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.chmod(path.parent, 0o700)
             fd, temporary = tempfile.mkstemp(dir=path.parent)
             with os.fdopen(fd, "w") as f:
                 os.fchmod(f.fileno(), 0o600)

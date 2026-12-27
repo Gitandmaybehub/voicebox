@@ -42,9 +42,13 @@ def transport(monkeypatch, handler):
 def test_settings_redacted_private_partial_and_clear(client):
     secret = "sk-or-fake-test-only"
     assert client.get('/settings/openrouter').json() == {"configured": False, "model": api.DEFAULT_MODEL}
+    # Pre-create the parent folder with wider permissions and verify update_settings tightens it to 0700.
+    api.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    api.settings_path().parent.chmod(0o755)
     result = client.put('/settings/openrouter', json={"api_key": secret})
     assert result.status_code == 200
     assert secret not in result.text
+    assert stat.S_IMODE(api.settings_path().parent.stat().st_mode) == 0o700
     assert stat.S_IMODE(api.settings_path().stat().st_mode) == 0o600
     result = client.put('/settings/openrouter', json={"model": "fish-audio/drama-3"})
     assert result.json() == {"configured": True, "model": "fish-audio/drama-3"}
