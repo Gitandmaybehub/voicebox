@@ -2,8 +2,7 @@
 Progress tracking for model downloads using Server-Sent Events.
 """
 
-from typing import Optional, Callable, Dict, List
-from fastapi.responses import StreamingResponse
+from typing import Optional, Dict, List
 import asyncio
 import json
 import threading
@@ -44,7 +43,7 @@ class ProgressManager:
             try:
                 # Check if we're in the main event loop thread
                 try:
-                    running_loop = asyncio.get_running_loop()
+                    asyncio.get_running_loop()
                     # We're in an async context, can use put_nowait directly
                     queue.put_nowait(progress_data.copy())
                 except RuntimeError:
@@ -187,7 +186,7 @@ class ProgressManager:
         
         return callback
     
-    async def subscribe(self, model_name: str):
+    async def subscribe(self, model_name: str, *, replay_terminal: bool = False):
         """
         Subscribe to progress updates for a model.
 
@@ -220,6 +219,10 @@ class ProgressManager:
             
             if initial_progress:
                 status = initial_progress.get('status')
+                # Migration starts before its client connects and can finish immediately.
+                if replay_terminal and status in ("complete", "error"):
+                    yield f"data: {json.dumps(initial_progress)}\n\n"
+                    return
                 # Only send initial progress if download is actually in progress
                 # Don't send old 'complete' or 'error' status from previous downloads
                 if status in ('downloading', 'extracting'):

@@ -167,4 +167,56 @@ class TestFFmpegEncodeIntegration:
         )
         probed = json.loads(probe.stdout)["chapters"]
         assert [c["tags"]["title"] for c in probed] == ["Opening", "Closing"]
-        assert [(c["start"], c["end"]) for c in probed] == [(0, 4000), (4000, 12000)]
+        assert [(float(c["start_time"]), float(c["end_time"])) for c in probed] == [(0, 4), (4, 12)]
+
+
+@pytest.fixture
+def story_mix(tmp_path):
+    import numpy as np
+    import soundfile as sf
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.database import Base, Generation, Story, StoryItem, VoiceProfile
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add(VoiceProfile(id="p", name="Voice"))
+        db.add(Story(id="s", name="Story"))
+        for i in range(2):
+            path = tmp_path / f"{i}.wav"
+            sf.write(path, np.full(24000, 0.25), 24000)
+            db.add(Generation(id=str(i), profile_id="p", audio_path=str(path), duration=1, text="Hello"))
+            db.add(StoryItem(story_id="s", generation_id=str(i), start_time_ms=i * 1000, volume=i))
+        db.commit()
+        yield db
+    engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_muted_clip_keeps_its_time_but_not_its_sound(story_mix):
+    import io
+
+    import soundfile as sf
+
+    from backend.services.stories import export_story_audio
+
+    audio, rate = sf.read(io.BytesIO(await export_story_audio("s", story_mix)))
+    assert len(audio) == rate * 2
+    assert not audio[:rate].any()
+    assert audio[rate:].any()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", [True, False])
+async def test_incomplete_mix_is_not_exported(story_mix, tmp_path, missing):
+    from backend.services.stories import export_story_audio
+
+    clip = tmp_path / "1.wav"
+    if missing:
+        clip.unlink()
+    else:
+        clip.write_bytes(b"broken")
+    with pytest.raises(RuntimeError, match="story clip"):
+        await export_story_audio("s", story_mix)
