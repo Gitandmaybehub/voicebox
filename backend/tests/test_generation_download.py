@@ -139,7 +139,36 @@ def _timestamp():
     return datetime.now().strftime("%H:%M:%S.%f")[:-3]
 
 
-async def test_generation_with_cached_model():
+def test_generation_with_cached_model(monkeypatch):
+    from backend.backends import base
+    from backend.utils.progress import ProgressManager
+    from backend.utils.tasks import TaskManager
+
+    progress, tasks = ProgressManager(), TaskManager()
+    monkeypatch.setattr(base, "get_progress_manager", lambda: progress)
+    monkeypatch.setattr(base, "get_task_manager", lambda: tasks)
+    with base.model_load_progress("cached", is_cached=True):
+        assert not tasks.get_pending_downloads()
+        assert progress.get_progress("cached") is None
+    assert progress.get_progress("cached") is None
+
+
+def test_generation_with_fresh_download(monkeypatch):
+    from backend.backends import base
+    from backend.utils.progress import ProgressManager
+    from backend.utils.tasks import TaskManager
+
+    progress, tasks = ProgressManager(), TaskManager()
+    monkeypatch.setattr(base, "get_progress_manager", lambda: progress)
+    monkeypatch.setattr(base, "get_task_manager", lambda: tasks)
+    with base.model_load_progress("fresh", is_cached=False):
+        assert [task.model_name for task in tasks.get_pending_downloads()] == ["fresh"]
+        assert progress.get_progress("fresh")["status"] == "downloading"
+    assert progress.get_progress("fresh")["status"] == "complete"
+    assert not tasks.get_pending_downloads()
+
+
+async def probe_generation_with_cached_model():
     """
     Test Case 1: Generation when model is already cached.
 
@@ -193,7 +222,7 @@ async def test_generation_with_cached_model():
     return events
 
 
-async def test_generation_with_fresh_download():
+async def probe_generation_with_fresh_download():
     """
     Test Case 2: Generation when model needs to be downloaded.
 
@@ -273,13 +302,15 @@ async def main():
 
     # Test Case 1: Cached model
     print("\n" + "🧪 " * 20)
-    events_cached = await test_generation_with_cached_model()
+    events_cached = await probe_generation_with_cached_model()
 
     # Results for Test Case 1
     print("\n" + "=" * 80)
     print("TEST CASE 1 RESULTS: Generation with Cached Model")
     print("=" * 80)
 
+    if events_cached is False:
+        return False
     if not events_cached:
         print("✓ GOOD: No SSE progress events received")
         print("  This is the expected behavior for a cached model.")

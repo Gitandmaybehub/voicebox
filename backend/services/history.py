@@ -2,16 +2,13 @@
 Generation history management module.
 """
 
-from typing import List, Optional, Tuple
+from typing import Optional
 from datetime import UTC, datetime
 import logging
 import uuid
-import shutil
-from pathlib import Path
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
 
-from ..models import GenerationRequest, GenerationResponse, HistoryQuery, HistoryResponse, HistoryListResponse, GenerationVersionResponse, EffectConfig
+from ..models import GenerationResponse, HistoryQuery, HistoryResponse, HistoryListResponse, GenerationVersionResponse, EffectConfig
 from ..database import Generation as DBGeneration, GenerationVersion as DBGenerationVersion, StoryItem as DBStoryItem, VoiceProfile as DBVoiceProfile
 from .. import config
 

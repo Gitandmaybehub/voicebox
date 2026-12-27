@@ -5,7 +5,6 @@ import logging
 import shutil
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -566,6 +565,11 @@ async def update_profile_sample(
     # Store profile_id before updating
     profile_id = sample.profile_id
 
+    if not reference_text.strip():
+        profile = db.get(DBVoiceProfile, profile_id)
+        if default_engine_for_profile(profile) != "openrouter":
+            raise ValueError("A reference transcript is required for local voice engines.")
+        reference_text = ""
     sample.reference_text = reference_text
     db.commit()
     db.refresh(sample)
