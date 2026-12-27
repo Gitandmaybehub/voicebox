@@ -32,15 +32,15 @@ References: [weekly rankings feed](https://openrouter.ai/api/frontend/v1/ranking
 
 ## Private data
 
-The OpenRouter API key is saved on the server in a user-only file (`openrouter.json`, mode `0600` in a `0700` folder) outside this repository. The UI never receives the saved key. On macOS, the key file lives under `~/Library/Application Support/voicebox-private/` (`~/.local/share/voicebox-private/` on other platforms). Recordings, profiles, cached rankings, and generation history for the native Mac app live under `~/Library/Application Support/com.gng.voicebox/`.
+The OpenRouter API key is saved on the server in a user-only file (`openrouter.json`, mode `0600` in a `0700` folder) outside this repository. The UI never receives the saved key. On macOS, the key file lives under `~/Library/Application Support/voicebox-private/` (`~/.local/share/voicebox-private/` on other platforms). Recordings, profiles, cached rankings, and generation history for the native Mac app live under `~/Library/Application Support/io.github.gitandmaybehub.voicebox/`.
 
-The native app's backend listens on localhost (`127.0.0.1`, port `17493`) by default, blocks untrusted `Host` headers (DNS rebinding) unless explicitly listed in `VOICEBOX_ALLOWED_HOSTS` or `VOICEBOX_CORS_ORIGINS`, and blocks cross-site browser writes (`Origin` and `Sec-Fetch-Site` checks). Do not expose the server publicly without adding authenticated access. The fork has its own app name (`Voicebox OpenRouter`) and bundle ID (`com.gng.voicebox`) and removes the upstream updater config and artifacts so it does not auto-install upstream updates. Because it shares port `17493` with upstream Voicebox, run only one Voicebox server at a time.
+The native app's backend listens on localhost (`127.0.0.1`, port `17493`) by default, blocks untrusted `Host` headers (DNS rebinding) unless explicitly listed in `VOICEBOX_ALLOWED_HOSTS` or `VOICEBOX_CORS_ORIGINS`, and blocks cross-site browser writes (`Origin` and `Sec-Fetch-Site` checks). Do not expose the server publicly without adding authenticated access. The fork has its own app name (`Voicebox OpenRouter`) and bundle ID (`io.github.gitandmaybehub.voicebox`) and removes the upstream updater config and artifacts so it does not auto-install upstream updates. Because it shares port `17493` with upstream Voicebox, run only one Voicebox server at a time.
 
 ## Build and checks
 
 Use upstream's Python 3.12 setup (`just setup`) and Bun dependencies, then build the desktop app with `bun run build`. The OpenRouter integration needs no local voice model download.
 
-Focused checks (135 backend tests plus frontend typecheck and web build):
+Focused checks (145 backend tests plus frontend typecheck and web build):
 
 ```sh
 python -m pytest backend/tests/test_openrouter.py backend/tests/test_openrouter_catalog.py backend/tests/test_browser_write_origin.py backend/tests/test_generation_engine_resolution.py backend/tests/test_profile_duplicate_names.py backend/tests/test_profile_delete_cascade.py backend/tests/test_generation_download.py backend/tests/test_task_queue_cancellation.py -q
