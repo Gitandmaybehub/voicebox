@@ -597,7 +597,7 @@ async def test_openai_compat_speech_loads_saved_openrouter_model(monkeypatch, re
     from backend.utils import chunked_tts
 
     class Profile:
-        id, name, language, voice_type = 'p', 'Christian', 'en', 'cloned'
+        id, name, language, voice_type = 'p', 'Sample Voice', 'en', 'cloned'
         default_engine, preset_engine, preset_voice_id, effects_chain = 'openrouter', None, None, None
 
     api.update_settings({'model': 'fish-audio/s2.1-pro-free:free'})
@@ -616,14 +616,14 @@ async def test_openai_compat_speech_loads_saved_openrouter_model(monkeypatch, re
     app.dependency_overrides[get_db] = lambda: None
     try:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://voicebox.test') as http:
-            response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Christian', 'input': 'Hi'})
+            response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Sample Voice', 'input': 'Hi'})
         assert response.status_code == 200, response.text
         assert used['model'] == 'fish-audio/s2.1-pro-free:free'
 
         failure = api.OpenRouterError('Rate limited', status_code=429)
         monkeypatch.setattr(chunked_tts, 'generate_chunked', AsyncMock(side_effect=failure))
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://voicebox.test') as http:
-            response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Christian', 'input': 'Hi'})
+            response = await http.post('/v1/audio/speech', json={'model': requested, 'voice': 'Sample Voice', 'input': 'Hi'})
         assert response.status_code == 429
         assert response.json()['error'] == {
             'message': 'Rate limited', 'type': 'invalid_request_error', 'param': None, 'code': None,
