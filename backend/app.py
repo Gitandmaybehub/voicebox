@@ -177,6 +177,8 @@ def _configure_cors(application: FastAPI) -> None:
     ]
     env_origins = os.environ.get("VOICEBOX_CORS_ORIGINS", "")
     all_origins = default_origins + [o.strip() for o in env_origins.split(",") if o.strip()]
+    env_hosts = os.environ.get("VOICEBOX_ALLOWED_HOSTS", "")
+    allowed_hosts = [h.strip() for h in env_hosts.split(",") if h.strip()]
 
     application.add_middleware(
         CORSMiddleware,
@@ -188,7 +190,11 @@ def _configure_cors(application: FastAPI) -> None:
 
     from .utils.origin import BrowserWriteOriginMiddleware
 
-    application.add_middleware(BrowserWriteOriginMiddleware, allowed_origins=all_origins)
+    application.add_middleware(
+        BrowserWriteOriginMiddleware,
+        allowed_origins=all_origins,
+        allowed_hosts=allowed_hosts,
+    )
 
 
 def _mount_frontend(application: FastAPI) -> None:
